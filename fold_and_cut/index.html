@@ -1,0 +1,270 @@
+<!-- Snowflake fold and cut: paste this whole snippet into a Squarespace Code Block (needs a plan that runs JavaScript) -->
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&display=swap" rel="stylesheet">
+<style>
+.sfa{all:initial;display:block;box-sizing:border-box;container-type:inline-size;max-width:1240px;margin:0 auto;padding:clamp(12px,2.5vw,24px);border-radius:22px;
+ background:#F0ECD7;color:#000;font:16px/1.55 Arial,Helvetica,sans-serif;
+ --forest:#01352F;--orange:#FA9632;--red:#C83219;--purple:#7D327D;--card:#fff;--line:#d9d3b6}
+.sfa *{box-sizing:border-box;min-width:0}
+.sfa h2{all:unset;display:block;font:600 19px/1.2 Mulish,Arial,sans-serif;color:var(--forest);margin:0 0 10px}
+.sfa button{all:unset;box-sizing:border-box;cursor:pointer;font-family:Mulish,Arial,sans-serif;text-align:center;display:inline-flex;align-items:center;justify-content:center}
+.sfa button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.sfa .opts{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin-bottom:16px}
+.sfa .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 18px 14px}
+.sfa .chips{display:flex;flex-wrap:wrap;gap:6px}
+.sfa .chips button{min-width:44px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);color:#000;font-weight:700;font-size:17px}
+.sfa .chips button[aria-pressed=true]{background:var(--purple);border-color:var(--purple);color:#fff}
+.sfa .fig{position:relative;height:min(70vh,760px);min-height:380px;border-radius:20px;overflow:hidden;background:linear-gradient(160deg,#0a4a42,#01352F 55%,#00241f)}
+.sfa .fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.sfa .fig.cut>canvas{cursor:crosshair}
+.sfa .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.sfa [data-r=status]{flex:1 1 260px;margin:0;color:#000;font:16px/1.5 Arial,Helvetica,sans-serif}
+.sfa .btn{min-height:44px;padding:0 20px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:#000;font-weight:700;font-size:16px}
+.sfa .btn.pri{background:var(--red);border-color:var(--red);color:#fff;font-size:17px;padding:0 26px}
+.sfa .btn:disabled{opacity:.45;cursor:default}
+.sfa .tools{display:none;flex-wrap:wrap;gap:8px;width:100%}
+.sfa .fig.cut~.bar .tools{display:flex}
+.sfa .seg{display:inline-flex;border:1.5px solid var(--line);border-radius:999px;padding:3px;background:var(--card);flex-wrap:wrap}
+.sfa .seg button{min-height:38px;padding:0 14px;border-radius:999px;color:#000;font-weight:600;font-size:16px}
+.sfa .seg button[aria-pressed=true]{background:var(--forest);color:#F0ECD7}
+@container (max-width:700px){.sfa .opts{grid-template-columns:minmax(0,1fr)}.sfa .fig{height:62vh;min-height:340px}}
+@media (prefers-reduced-motion:reduce){.sfa *{transition:none!important;animation:none!important}}
+</style>
+<div class="sfa" id="sfa-app" role="group" aria-label="Snowflake fold and cut">
+ <div class="opts">
+  <section class="card"><h2>Symmetry</h2><div class="chips" data-r="orders"></div></section>
+  <section class="card"><h2>Paper</h2>
+   <div class="seg" role="group" aria-label="Paper shape"><button type="button" data-shape="square" aria-pressed="false">Square</button><button type="button" data-shape="circle" aria-pressed="false">Circle</button><button type="button" data-shape="poly" aria-pressed="true">Polygon</button></div></section>
+ </div>
+ <div class="fig" data-r="fig"><canvas data-r="cv" aria-label="Paper folding and cutting area"></canvas></div>
+ <div class="bar">
+  <p data-r="status" aria-live="polite"></p>
+  <button type="button" class="btn" data-r="new">New sheet</button>
+  <button type="button" class="btn pri" data-r="go">Fold the paper</button>
+  <div class="tools">
+   <div class="seg" role="group" aria-label="Cutting tool"><button type="button" data-tool="free" aria-pressed="true">Freehand</button><button type="button" data-tool="poly" aria-pressed="false">Straight lines</button></div>
+   <button type="button" class="btn" data-r="smooth" aria-pressed="true">Smoothing on</button>
+   <button type="button" class="btn" data-r="undo">Undo cut</button>
+   <button type="button" class="btn" data-r="clear">Clear cuts</button>
+   <button type="button" class="btn" data-r="prev" aria-pressed="true">Hide preview</button>
+  </div>
+ </div>
+</div>
+<script>
+(function(){
+const box=document.getElementById('sfa-app');if(!box||box.dataset.ready)return;box.dataset.ready='1';
+
+const $=s=>box.querySelector(s),$$=s=>[...box.querySelectorAll(s)];
+const cv=$('[data-r=cv]'),ctx=cv.getContext('2d'),fig=$('[data-r=fig]');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches,TAU=Math.PI*2,RES=720;
+const ORDERS=[1,2,3,4,5,6,7,8,10,12];
+const PAPER=['#ffffff','#F0ECD7'];   // front, and the slightly shaded back that shows on flipped layers
+const S={n:6,shape:'poly',tool:'free',cuts:[],state:'flat',step:0,p:0,view:0,preview:true,smooth:true,draft:null,hover:null,lastTap:0};
+let G=null,anim=null,DPR=1,drawing=false;
+
+/* affine maps [a,b,c,d,e,f]: x'=ax+cy+e, y'=bx+dy+f */
+const I=[1,0,0,1,0,0];
+const mul=(P,Q)=>[P[0]*Q[0]+P[2]*Q[1],P[1]*Q[0]+P[3]*Q[1],P[0]*Q[2]+P[2]*Q[3],P[1]*Q[2]+P[3]*Q[3],P[0]*Q[4]+P[2]*Q[5]+P[4],P[1]*Q[4]+P[3]*Q[5]+P[5]];
+const inv=M=>{const D=M[0]*M[3]-M[1]*M[2],a=M[3]/D,b=-M[1]/D,c=-M[2]/D,d=M[0]/D;return[a,b,c,d,-(a*M[4]+c*M[5]),-(b*M[4]+d*M[5])]};
+const ap=(M,x,y)=>[M[0]*x+M[2]*y+M[4],M[1]*x+M[3]*y+M[5]];
+const rot=t=>[Math.cos(t),Math.sin(t),-Math.sin(t),Math.cos(t),0,0];
+const tr=(x,y)=>[1,0,0,1,x,y],sc=(x,y)=>[x,0,0,y,0,0];
+const det=M=>M[0]*M[3]-M[1]*M[2];
+/* squash perpendicular to the line at angle phi: c=1 flat, c=-1 folded over (a reflection) */
+const flap=(phi,c)=>{const u=Math.cos(phi),v=Math.sin(phi),k=(1-c)*u*v;return[u*u+c*v*v,k,k,v*v+c*u*u,0,0]};
+const poly=(g,P)=>{g.moveTo(P[0][0],P[0][1]);for(let i=1;i<P.length;i++)g.lineTo(P[i][0],P[i][1]);g.closePath()};
+const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
+
+function paperPts(){
+ /* the square's corners sit on the first fold line, so that fold runs along a diagonal */
+ if(S.shape==='square'){const q=Math.SQRT2;return[[q,0],[0,q],[-q,0],[0,-q]]}
+ const P=[];
+ if(S.shape==='circle'){for(let i=0;i<120;i++){const t=TAU*i/120;P.push([1.08*Math.cos(t),1.08*Math.sin(t)])}return P}
+ /* regular polygon matching the symmetry order: its mirror lines all fall on fold lines (a vertex sits on the first fold).
+    Orders 1 and 2 have no regular polygon of their own, so both use a square (a diamond, folded corner to corner). */
+ const m=polySides(),r=Math.sqrt(7.2/(m*Math.sin(TAU/m)));   // equal area (3.6) whatever the number of sides
+ for(let i=0;i<m;i++){const t=TAU*i/m;P.push([r*Math.cos(t),r*Math.sin(t)])}
+ return P}
+const polySides=()=>S.n<=2?4:S.n;
+
+function build(){
+ const n=S.n,N=2*n,al=TAU/N;
+ const paper=paperPts(),pr=Math.max(...paper.map(p=>Math.hypot(p[0],p[1])));
+ const M=[...Array(N)].map(()=>I.slice());let z=[...Array(N).keys()];const steps=[];
+ const ang=k=>{const t=(k+.5)*al,q=ap(M[k],Math.cos(t),Math.sin(t));let a=Math.atan2(q[1],q[0]);return a<0?a+TAU:a};
+ const fold=(phi,test)=>{const mv=[];for(let k=0;k<N;k++)if(test(ang(k)))mv.push(k);if(!mv.length)return;
+  steps.push({type:'fold',phi,mv:new Set(mv),Mb:M.map(m=>m.slice()),zb:z.slice()});
+  const R=flap(phi,-1);mv.forEach(k=>M[k]=mul(R,M[k]));
+  z=z.filter(k=>!mv.includes(k)).concat(z.filter(k=>mv.includes(k)).reverse())};
+ {
+  fold(0,a=>a>Math.PI);                         // in half
+  let lo=0,m=n,o=n;while(o%2===0)o/=2;
+  if(o>1){const w=m/o*al,t=Math.floor(o/2);      // odd part: accordion into o equal parts
+   for(let j=1;j<=t;j++){const h=lo+j*w;fold(h,a=>a<h)}
+   for(let j=o-1;j>t;j--){const h=lo+j*w;fold(h,a=>a>h)}
+   lo+=t*w;m/=o}
+  while(m>1){const h=lo+m/2*al;fold(h,a=>a>h);m/=2}  // then keep halving
+ }
+ let tk=0;for(let k=0;k<N;k++)if(Math.abs(M[k][0]-1)<1e-6&&Math.abs(M[k][1])<1e-6&&Math.abs(M[k][2])<1e-6){tk=k;break}
+ const wedges=[];for(let k=0;k<N;k++){const a0=k*al-.004,a1=(k+1)*al+.004,R=pr*1.06,P=[[0,0]],st=Math.max(2,Math.ceil((a1-a0)/.15));
+  for(let i=0;i<=st;i++){const t=a0+(a1-a0)*i/st;P.push([R*Math.cos(t),R*Math.sin(t)])}wedges.push(P)}
+ const xs=paper.map(p=>p[0]),ys=paper.map(p=>p[1]);
+ G={N,al,paper,pr,steps,Mf:M,zf:z,tk,wedges,pb:[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)]};
+ computeViews()}
+
+/* each layer of paper becomes a bitmap in its own unfolded position, with every cut mapped onto it */
+function bake(){
+ const [fc,bc]=PAPER;G.bm=[];
+ for(let k=0;k<G.N;k++){
+  const W=G.wedges[k],wx=W.map(p=>p[0]),wy=W.map(p=>p[1]);
+  let x0=Math.max(Math.min(...wx),G.pb[0]),x1=Math.min(Math.max(...wx),G.pb[1]),y0=Math.max(Math.min(...wy),G.pb[2]),y1=Math.min(Math.max(...wy),G.pb[3]);
+  x0-=3/RES;y1+=3/RES;
+  const w=Math.max(4,Math.ceil((x1-x0)*RES)+6),h=Math.max(4,Math.ceil((y1-y0)*RES)+6);
+  const f=document.createElement('canvas');f.width=w;f.height=h;const g=f.getContext('2d');
+  const B=[RES,0,0,-RES,-x0*RES,y1*RES];
+  g.setTransform(...B);g.beginPath();poly(g,W);g.clip();
+  g.beginPath();poly(g,G.paper);g.fillStyle=fc;g.fill();
+  g.globalCompositeOperation='destination-out';g.setTransform(...mul(B,inv(G.Mf[k])));
+  for(const c of S.cuts){g.beginPath();poly(g,c);g.fill()}
+  const b=document.createElement('canvas');b.width=w;b.height=h;const bg=b.getContext('2d');
+  bg.drawImage(f,0,0);bg.globalCompositeOperation='source-in';bg.fillStyle=bc;bg.fillRect(0,0,w,h);
+  G.bm.push({f,b,B:[1/RES,0,0,-1/RES,x0,y1]})}}
+
+/* how the flat sheet is turned on screen: polygons point up, the square sits upright so its first fold is a visible diagonal */
+const baseR=()=>S.shape==='square'?Math.PI/4:Math.PI/2;
+function computeViews(){
+ if(!G)return;const W=cv.width,H=cv.height;
+ G.v0={cx:0,cy:0,r:baseR(),s:Math.min(W,H)/(2*G.pr*1.1),ox:W/2,oy:H/2};
+ let rx=0,ry=0;if(S.preview){const{R}=pgeom();if(W>=H)rx=2*R+40*DPR;else ry=2*R+56*DPR}
+ const AW=W-rx,AH=H-ry;
+ const a0=G.tk*G.al,a1=a0+G.al,r=Math.PI/2-(a0+a1)/2,R=rot(r),pts=[[0,0]];
+ for(let i=0;i<=32;i++){const t=a0+(a1-a0)*i/32;pts.push(ap(R,G.pr*Math.cos(t),G.pr*Math.sin(t)))}
+ const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),bx0=Math.min(...xs),bx1=Math.max(...xs),by0=Math.min(...ys),by1=Math.max(...ys);
+ const s=Math.min(AW/(bx1-bx0),AH/(by1-by0))*.84,c=ap(rot(-r),(bx0+bx1)/2,(by0+by1)/2);
+ G.v1={cx:c[0],cy:c[1],r,s,ox:rx+AW/2,oy:ry+AH/2}}
+/* the preview sits in its own strip: down the left side on wide boards, across the top on tall ones */
+function pgeom(){const W=cv.width,H=cv.height,d=DPR,R=Math.min(Math.min(W,H)*.15,Math.max(W,H)*.12);
+ return W>=H?{R,cx:R+20*d,cy:H/2-10*d}:{R,cx:W/2,cy:R+14*d}}
+function curView(){const a=G.v0,b=G.v1,t=S.view;let dr=b.r-a.r;dr=Math.atan2(Math.sin(dr),Math.cos(dr));
+ const L=(k)=>a[k]+(b[k]-a[k])*t;
+ return{cx:L('cx'),cy:L('cy'),ox:L('ox'),oy:L('oy'),r:a.r+dr*t,s:a.s*Math.pow(b.s/a.s,t)}}
+const vm=v=>mul(mul(mul(tr(v.ox,v.oy),sc(v.s,-v.s)),rot(v.r)),tr(-v.cx,-v.cy));
+
+function render(){
+ if(!G||!G.bm)return;const W=cv.width,H=cv.height,d=DPR;
+ ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);
+ const v=curView(),V=vm(v),st=G.steps[S.step];let Ms,z;
+ if(!st){Ms=G.Mf;z=G.zf}
+ else{const F=flap(st.phi,Math.cos(Math.PI*S.p));Ms=st.Mb.map((m,k)=>st.mv.has(k)?mul(F,m):m);
+  const still=st.zb.filter(k=>!st.mv.has(k)),mov=st.zb.filter(k=>st.mv.has(k));z=still.concat(S.p>.5?mov.reverse():mov)}
+ ctx.save();ctx.shadowColor='rgba(0,18,14,.45)';ctx.shadowBlur=7*d;ctx.shadowOffsetY=2*d;ctx.imageSmoothingQuality='high';
+ for(const k of z){const M=Ms[k],bm=G.bm[k];ctx.setTransform(...mul(mul(V,M),bm.B));ctx.drawImage(det(M)>0?bm.f:bm.b,0,0)}
+ ctx.restore();ctx.setTransform(1,0,0,1,0,0);
+ if(S.state!=='cut')return;
+ {const a0=G.tk*G.al;ctx.save();ctx.setLineDash([7*d,6*d]);ctx.lineWidth=2*d;ctx.strokeStyle='#FA9632';
+  ctx.font=`600 ${13*d}px Mulish,Arial,sans-serif`;ctx.fillStyle='#F0ECD7';
+  for(const a of [a0,a0+G.al]){const o=ap(V,0,0),e=ap(V,G.pr*1.02*Math.cos(a),G.pr*1.02*Math.sin(a));ctx.beginPath();ctx.moveTo(...o);ctx.lineTo(...e);ctx.stroke();
+   const L=Math.hypot(e[0]-o[0],e[1]-o[1])||1;ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.fillText('fold',e[0]+(e[0]-o[0])/L*16*d,e[1]+(e[1]-o[1])/L*16*d)}
+  ctx.restore()}
+ const P=S.draft&&(S.tool==='free'?(S.smooth?smooth(S.draft):S.draft):S.draft.concat(S.hover?[S.hover]:[]));
+ if(P&&P.length>1){ctx.beginPath();poly(ctx,P.map(p=>ap(V,p[0],p[1])));ctx.fillStyle='rgba(250,150,50,.3)';ctx.fill();ctx.lineWidth=2*d;ctx.strokeStyle='#FA9632';ctx.stroke();
+  if(S.tool==='poly'){const q=ap(V,...S.draft[0]);ctx.beginPath();ctx.arc(q[0],q[1],6*d,0,TAU);ctx.fillStyle='#FA9632';ctx.fill()}}
+ if(S.preview){const{R,cx,cy}=pgeom(),Vp=mul(mul(tr(cx,cy),sc(R*.94/G.pr,-R*.94/G.pr)),rot(baseR()));
+  ctx.beginPath();ctx.arc(cx,cy,R+6*d,0,TAU);ctx.fillStyle='rgba(240,236,215,.08)';ctx.fill();
+  for(let k=0;k<G.N;k++){const bm=G.bm[k];ctx.setTransform(...mul(Vp,bm.B));ctx.drawImage(bm.f,0,0)}
+  ctx.setTransform(1,0,0,1,0,0);ctx.font=`600 ${12*d}px Mulish,Arial,sans-serif`;ctx.fillStyle='#F0ECD7';ctx.textAlign='center';ctx.fillText('unfolded preview',cx,cy+R+22*d);ctx.textAlign='start'}}
+
+/* animation */
+function play(segs,done){anim={segs,i:0,t0:performance.now(),done};requestAnimationFrame(tick)}
+function tick(now){if(!anim)return;const sg=anim.segs[anim.i],t=RM||!sg.d?1:Math.min(1,(now-anim.t0)/sg.d);sg.f(ease(t));
+ if(t>=1){anim.i++;anim.t0=now;if(anim.i>=anim.segs.length){const d=anim.done;anim=null;d();return}}render();requestAnimationFrame(tick)}
+function skip(){if(!anim)return;for(let i=anim.i;i<anim.segs.length;i++)anim.segs[i].f(1);const d=anim.done;anim=null;d()}
+function doFold(){setState('folding');const segs=G.steps.map((st,i)=>({d:760,f:t=>{S.step=i;S.p=t}}));
+ segs.push({d:300,f:()=>{S.step=G.steps.length;S.p=0}},{d:850,f:t=>{S.view=t}});
+ play(segs,()=>setState('cut'))}
+function doUnfold(){S.draft=null;setState('unfolding');const segs=[{d:700,f:t=>{S.view=1-t}},{d:200,f:()=>{}}];
+ for(let i=G.steps.length-1;i>=0;i--)segs.push({d:760,f:t=>{S.step=i;S.p=1-t}});
+ play(segs,()=>{S.step=0;S.p=0;S.view=0;setState('done')})}
+
+/* ui */
+const MSG={flat:()=>`A fresh sheet. Fold it into ${G.N} layers, then cut.`,folding:()=>'Folding…',
+ cut:()=>'Draw shapes to cut them away. A cut across a dashed fold opens into one shape spanning the fold. Trim the top to round off the corners.',
+ unfolding:()=>'Unfolding…',done:()=>'There’s your snowflake. Fold again to add more cuts.'};
+function setState(s){S.state=s;fig.classList.toggle('cut',s==='cut');$('[data-r=status]').textContent=MSG[s]();
+ const anim_=s==='folding'||s==='unfolding';$('[data-r=go]').textContent=anim_?'Skip':s==='cut'?'Unfold':s==='done'?'Fold again':'Fold the paper';
+ $('[data-r=new]').disabled=anim_;$('[data-r=undo]').disabled=!S.cuts.length;$('[data-r=clear]').disabled=!S.cuts.length;render()}
+function reset(keep){anim=null;S.draft=null;S.step=0;S.p=0;S.view=0;if(!keep)S.cuts=[];build();bake();
+ setState('flat')}
+const press=(sel,attr,val)=>$$(sel).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===String(val))));
+
+$('[data-r=orders]').innerHTML=ORDERS.map(n=>`<button data-n="${n}" aria-pressed="${n===6}" aria-label="${n}-fold">${n}</button>`).join('');
+$('[data-r=orders]').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.n=+b.dataset.n;press('[data-r=orders] button','n',S.n);reset()});
+$$('[data-shape]').forEach(b=>b.addEventListener('click',()=>{S.shape=b.dataset.shape;press('[data-shape]','shape',S.shape);reset()}));
+$$('[data-tool]').forEach(b=>b.addEventListener('click',()=>{S.tool=b.dataset.tool;S.draft=null;press('[data-tool]','tool',S.tool);$('[data-r=smooth]').disabled=S.tool!=='free';render()}));
+const smoothBtn=()=>{const b=$('[data-r=smooth]');b.textContent=S.smooth?'Smoothing on':'Smoothing off';b.setAttribute('aria-pressed',String(S.smooth))};
+$('[data-r=smooth]').addEventListener('click',()=>{S.smooth=!S.smooth;smoothBtn();save();render()});
+$('[data-r=go]').addEventListener('click',()=>{if(anim)return skip();if(S.state==='cut')doUnfold();else{if(S.state==='done'){S.step=0;S.p=0;S.view=0}doFold()}});
+$('[data-r=new]').addEventListener('click',()=>reset());
+const changed=()=>{bake();setState(S.state)};
+$('[data-r=undo]').addEventListener('click',()=>{S.cuts.pop();changed()});
+$('[data-r=clear]').addEventListener('click',()=>{S.cuts=[];changed()});
+$('[data-r=prev]').addEventListener('click',e=>{S.preview=!S.preview;e.target.textContent=S.preview?'Hide preview':'Show preview';e.target.setAttribute('aria-pressed',String(S.preview));
+ const from=curView();computeViews();if(S.state!=='cut'||RM||anim)return render();
+ /* glide the wedge into the space the preview frees or takes */
+ const to=G.v1,t0=performance.now(),step=now=>{const t=ease(Math.min(1,(now-t0)/450));
+  G.v1={cx:from.cx+(to.cx-from.cx)*t,cy:from.cy+(to.cy-from.cy)*t,ox:from.ox+(to.ox-from.ox)*t,oy:from.oy+(to.oy-from.oy)*t,r:to.r,s:from.s*Math.pow(to.s/from.s,t)};
+  render();if(t<1)requestAnimationFrame(step);else{G.v1=to;render()}};requestAnimationFrame(step)});
+
+/* cutting */
+/* freehand smoothing: resample the closed loop evenly, average away the jitter, then round it off with two Chaikin passes */
+function smooth(P){if(P.length<4)return P;const sp=5*DPR/curView().s,R=[];let need=0;
+ for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);let d=need;
+  while(d<=L){const t=L?d/L:0;R.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);d+=sp}need=d-L}
+ if(R.length<6)return P;let A=R;
+ for(let k=0;k<16;k++){const n=A.length;A=A.map((p,i)=>{const q=A[(i-1+n)%n],r=A[(i+1)%n];return[(q[0]+2*p[0]+r[0])/4,(q[1]+2*p[1]+r[1])/4]})}
+ for(let k=0;k<2;k++){const n=A.length,B=[];for(let i=0;i<n;i++){const p=A[i],q=A[(i+1)%n];B.push([.75*p[0]+.25*q[0],.75*p[1]+.25*q[1]],[.25*p[0]+.75*q[0],.25*p[1]+.75*q[1]])}A=B}
+ return A}
+const scr=e=>{const r=cv.getBoundingClientRect(),k=cv.width/r.width;return[(e.clientX-r.left)*k,(e.clientY-r.top)*k]};
+const world=q=>ap(inv(vm(curView())),q[0],q[1]);
+const commit=P=>{S.draft=null;if(P&&P.length>=3){const V=vm(curView()),Q=P.map(p=>ap(V,p[0],p[1]));let a=0;
+  for(let i=0;i<Q.length;i++){const j=(i+1)%Q.length;a+=Q[i][0]*Q[j][1]-Q[j][0]*Q[i][1]}
+  if(Math.abs(a)/2>40*DPR*DPR){S.cuts.push(P);changed();return}}render()};
+let lastScr=null;
+cv.addEventListener('pointerdown',e=>{if(S.state!=='cut')return;const q=scr(e),p=world(q),tol=14*DPR;
+ if(S.tool==='free'){cv.setPointerCapture(e.pointerId);drawing=true;S.draft=[p];lastScr=q;return}
+ if(!S.draft){S.draft=[p];lastScr=q;S.lastTap=e.timeStamp;render();return}
+ const V=vm(curView()),f=ap(V,...S.draft[0]);
+ if(S.draft.length>=3&&Math.hypot(q[0]-f[0],q[1]-f[1])<tol)return commit(S.draft);
+ if(e.timeStamp-S.lastTap<350&&Math.hypot(q[0]-lastScr[0],q[1]-lastScr[1])<tol)return commit(S.draft);
+ S.draft.push(p);lastScr=q;S.lastTap=e.timeStamp;render()});
+cv.addEventListener('pointermove',e=>{if(S.state!=='cut')return;const q=scr(e);
+ if(S.tool==='free'&&drawing){if(Math.hypot(q[0]-lastScr[0],q[1]-lastScr[1])>2.5*DPR){S.draft.push(world(q));lastScr=q;render()}}
+ else if(S.tool==='poly'&&S.draft){S.hover=world(q);render()}});
+const up=()=>{if(drawing){drawing=false;commit(S.smooth?smooth(S.draft):S.draft)}};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',()=>{drawing=false;S.draft=null;render()});
+addEventListener('keydown',e=>{if(S.state!=='cut'||e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]'))return;
+ if(e.key==='Enter'&&S.draft)commit(S.draft);else if(e.key==='Escape'){S.draft=null;render()}
+ else if((e.ctrlKey||e.metaKey)&&e.key==='z'&&S.cuts.length){e.preventDefault();S.cuts.pop();changed()}});
+
+/* sizing */
+const ro=new ResizeObserver(()=>{const r=fig.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);
+ cv.width=Math.max(10,Math.round(r.width*DPR));cv.height=Math.max(10,Math.round(r.height*DPR));computeViews();render()});
+
+/* remember order, paper and smoothing in this browser; first visit defaults: 6-fold, polygon, freehand with smoothing */
+const KEY='snowflake-settings',save=()=>{try{localStorage.setItem(KEY,JSON.stringify({n:S.n,shape:S.shape,smooth:S.smooth}))}catch(e){}};
+try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o){
+ if(ORDERS.includes(o.n))S.n=o.n;
+ if(['square','circle','poly'].includes(o.shape))S.shape=o.shape;if(typeof o.smooth==='boolean')S.smooth=o.smooth}}catch(e){}
+smoothBtn();
+press('[data-r=orders] button','n',S.n);press('[data-shape]','shape',S.shape);
+$$('[data-r=orders] button,[data-shape]').forEach(b=>b.addEventListener('click',()=>setTimeout(save)));
+
+/* open on a finished six-fold example (or a fresh sheet if you last chose another symmetry) */
+build();
+if(S.n===6){const a0=G.tk*G.al,A=G.al,P=a=>a.map(([u,r])=>[r*Math.cos(a0+A*u),r*Math.sin(a0+A*u)]),c=[];
+ for(let i=0;i<18;i++){const t=TAU*i/18;c.push([.11*Math.cos(t),.11*Math.sin(t)])}
+ S.cuts=[P([[-.3,.93],[1.3,.84],[1.3,2],[-.3,2]]),P([[-.12,.5],[.5,.6],[-.12,.69]]),P([[1.12,.27],[.52,.37],[1.12,.47]]),P([[1.12,.62],[.6,.7],[1.12,.78]]),P([[.5,.68],[.7,.76],[.5,.84],[.3,.76]]),c]}
+bake();ro.observe(fig);setState(S.cuts.length?'done':'flat');
+
+})();
+</script>
