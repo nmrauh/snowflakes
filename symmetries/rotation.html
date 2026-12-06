@@ -1,0 +1,65 @@
+<!-- Snowflake rotational symmetry: paste this whole snippet into a Squarespace Code Block (needs a plan that runs JavaScript) -->
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&display=swap" rel="stylesheet">
+<style>
+.sfs{all:initial;display:block;box-sizing:border-box;container-type:inline-size;max-width:1240px;margin:0 auto;border-radius:20px;
+ background:linear-gradient(160deg,#0a4a42,#01352F 55%,#00241f);color:#F0ECD7;font:600 15px/1.4 Mulish,Arial,sans-serif;padding:clamp(12px,3cqi,30px) clamp(10px,2cqi,24px) 16px}
+.sfs *{box-sizing:border-box;min-width:0}
+.sfs .sfs-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,2cqi,24px)}
+.sfs figure{margin:0;text-align:center}
+.sfs svg{width:100%;height:auto;display:block}
+.sfs figcaption{font:600 14px Mulish,Arial,sans-serif;color:#F0ECD7;margin-top:4px}
+.sfs .sfs-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(240,236,215,.18)}
+.sfs button{all:unset;box-sizing:border-box;min-height:44px;padding:0 22px;border-radius:999px;border:1.5px solid rgba(240,236,215,.55);color:#F0ECD7;font:700 16px Mulish,Arial,sans-serif;cursor:pointer;display:inline-flex;align-items:center}
+.sfs button:hover{background:rgba(240,236,215,.1)}
+.sfs button:focus-visible{outline:3px solid #FA9632;outline-offset:2px}
+.sfs output{font:700 17px Mulish,Arial,sans-serif;color:#F0ECD7;font-variant-numeric:tabular-nums}
+.sfs .sfs-keys{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px 18px}
+.sfs .sfs-key{display:inline-flex;align-items:center;gap:6px;font:600 14px Mulish,Arial,sans-serif}
+@container (max-width:560px){.sfs .sfs-row{grid-template-columns:minmax(0,1fr);max-width:320px;margin-inline:auto}.sfs .sfs-keys{margin-left:0}}
+</style>
+<div class="sfs" id="sfs-rot" role="group" aria-label="Snowflake rotational symmetry">
+ <div class="sfs-row"></div>
+ <div class="sfs-ctl"><button type="button">Pause</button><output aria-live="polite"></output></div>
+</div>
+<script>
+(function(){
+const box=document.getElementById('sfs-rot');if(!box||box.dataset.ready)return;box.dataset.ready='1';
+const row=box.querySelector('.sfs-row'),btn=box.querySelector('button'),out=box.querySelector('output');
+
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches,D=Math.PI/180,c60=Math.cos(60*D),s60=Math.sin(60*D);
+const br=(x,L,w=.045)=>`<line x1="${x}" y1="0" x2="${(x+L*c60).toFixed(3)}" y2="${(L*s60).toFixed(3)}" stroke-width="${w}"/>`;
+const ax=(a,b,w)=>`<line x1="${a}" y1="0" x2="${b}" y2="0" stroke-width="${w}"/>`;
+const hexSlice=r=>`<polygon points="0,0 ${r},0 ${(.75*r).toFixed(3)},${(.433*r).toFixed(3)}"/>`;
+/* the red dot sits 18° off an arm: clear of the white and of every mirror line (all at multiples of 30°) */
+const FLAKES=[
+ {name:'Stellar dendrite',half:hexSlice(.17)+ax(0,1,.05)+br(.28,.2)+br(.45,.3)+br(.63,.24)+br(.8,.13,.04)+`<line x1="${.45+.15*c60}" y1="${.15*s60}" x2="${.45+.15*c60+.1}" y2="${.15*s60}" stroke-width=".035"/>`,dot:[.904,.294]},
+ {name:'Sectored plate',half:hexSlice(.64)+`<g stroke="#01352F">${ax(.1,.6,.03)}<line x1=".32" y1="0" x2="${.75*.32}" y2="${.433*.32}" stroke-width=".025"/><line x1=".5" y1="0" x2=".44" y2=".1" stroke-width=".02"/></g>`+ax(.6,.97,.05)+br(.8,.12,.04),dot:[.808,.263]},
+ {name:'Stellar plate',half:hexSlice(.25)+ax(0,.97,.07)+`<polygon points=".34,0 .5,.14 .78,.13 .97,0"/>`+`<g stroke="#01352F"><line x1=".5" y1=".04" x2=".78" y2=".04" stroke-width=".018"/></g>`,dot:[.808,.263]}];
+const flakeSVG=(f,i,tag)=>{const uses=[...Array(6)].map((_,k)=>`<use href="#${tag}${i}" transform="rotate(${60*k})"/><use href="#${tag}${i}" transform="rotate(${60*k}) scale(1,-1)"/>`).join('');
+ return`<figure><svg viewBox="-1.18 -1.18 2.36 2.36" role="img" aria-label="${f.name}">
+  <defs><g id="${tag}${i}" fill="#fff" stroke="#fff" stroke-width=".02" stroke-linecap="round" stroke-linejoin="round">${f.half}</g></defs>
+  <g class="deco"></g><g opacity=".2">${uses}</g>
+  <g class="mv">${uses}<circle cx="${f.dot[0]}" cy="${f.dot[1]}" r=".045" fill="#C83219"/></g>
+  <g class="top"></g></svg><figcaption>${f.name}</figcaption></figure>`};
+const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
+const run=(btn,draw,still)=>{let clock=0,last=null,playing=!RM;
+ const tick=now=>{if(last!==null&&playing)clock+=now-last;last=now;draw(clock);requestAnimationFrame(tick)};
+ if(RM){btn.textContent='Play';if(still!==undefined)clock=still}requestAnimationFrame(tick);
+ btn.addEventListener('click',()=>{playing=!playing;btn.textContent=playing?'Pause':'Play'})};
+
+row.innerHTML=FLAKES.map((f,i)=>flakeSVG(f,i,'sfsr')).join('');
+
+const svgs=[...row.querySelectorAll('svg')];
+const ticks=[...Array(6)].map((_,k)=>{const a=-60*k*D;return`<line x1="${1.06*Math.cos(a)}" y1="${1.06*Math.sin(a)}" x2="${1.14*Math.cos(a)}" y2="${1.14*Math.sin(a)}" stroke="#F0ECD7" stroke-opacity=".55" stroke-width=".02"/>`}).join('');
+svgs.forEach(s=>s.querySelector('.deco').innerHTML=`<circle r="1.1" fill="none" stroke="#F0ECD7" stroke-opacity=".15" stroke-width=".01"/>${ticks}<path class="arc" fill="none" stroke="#FA9632" stroke-width=".035" stroke-linecap="round"/>`);
+const MOVE=1100,HOLD=800,STEP=MOVE+HOLD,CYCLE=6*STEP+600;
+const arcPath=deg=>{if(deg<.5)return'';if(deg>=359.5)return'M1.1 0A1.1 1.1 0 1 0 -1.1 0A1.1 1.1 0 1 0 1.1 0';
+ const a=-deg*D;return`M1.1 0A1.1 1.1 0 ${deg>180?1:0} 0 ${(1.1*Math.cos(a)).toFixed(4)} ${(1.1*Math.sin(a)).toFixed(4)}`};
+function draw(t){t%=CYCLE;const k=Math.min(5,Math.floor(t/STEP)),u=t-k*STEP,done=t>=6*STEP;
+ const deg=done?360:60*k+60*ease(Math.min(1,u/MOVE));
+ svgs.forEach(s=>{s.querySelector('.mv').setAttribute('transform',`rotate(${-deg})`);s.querySelector('.arc').setAttribute('d',arcPath(deg))});
+ out.textContent=`Turn ${done?6:k+1} of 6 · ${done?360:60*(k+1)}°`}
+run(btn,draw,6*STEP);
+
+})();
+</script>

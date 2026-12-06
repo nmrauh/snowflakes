@@ -1,0 +1,74 @@
+<!-- Snowflake reflectional symmetry: paste this whole snippet into a Squarespace Code Block (needs a plan that runs JavaScript) -->
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&display=swap" rel="stylesheet">
+<style>
+.sfs{all:initial;display:block;box-sizing:border-box;container-type:inline-size;max-width:1240px;margin:0 auto;border-radius:20px;
+ background:linear-gradient(160deg,#0a4a42,#01352F 55%,#00241f);color:#F0ECD7;font:600 15px/1.4 Mulish,Arial,sans-serif;padding:clamp(12px,3cqi,30px) clamp(10px,2cqi,24px) 16px}
+.sfs *{box-sizing:border-box;min-width:0}
+.sfs .sfs-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,2cqi,24px)}
+.sfs figure{margin:0;text-align:center}
+.sfs svg{width:100%;height:auto;display:block}
+.sfs figcaption{font:600 14px Mulish,Arial,sans-serif;color:#F0ECD7;margin-top:4px}
+.sfs .sfs-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(240,236,215,.18)}
+.sfs button{all:unset;box-sizing:border-box;min-height:44px;padding:0 22px;border-radius:999px;border:1.5px solid rgba(240,236,215,.55);color:#F0ECD7;font:700 16px Mulish,Arial,sans-serif;cursor:pointer;display:inline-flex;align-items:center}
+.sfs button:hover{background:rgba(240,236,215,.1)}
+.sfs button:focus-visible{outline:3px solid #FA9632;outline-offset:2px}
+.sfs output{font:700 17px Mulish,Arial,sans-serif;color:#F0ECD7;font-variant-numeric:tabular-nums}
+.sfs .sfs-keys{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px 18px}
+.sfs .sfs-key{display:inline-flex;align-items:center;gap:6px;font:600 14px Mulish,Arial,sans-serif}
+@container (max-width:560px){.sfs .sfs-row{grid-template-columns:minmax(0,1fr);max-width:320px;margin-inline:auto}.sfs .sfs-keys{margin-left:0}}
+</style>
+<div class="sfs" id="sfs-ref" role="group" aria-label="Snowflake reflectional symmetry">
+ <div class="sfs-row"></div>
+ <div class="sfs-ctl"><button type="button">Pause</button><output aria-live="polite"></output><span class="sfs-keys"><span class="sfs-key"><svg width="30" height="12" viewBox="0 0 30 12" aria-hidden="true" style="width:30px;display:inline-block"><line x1="2" y1="6" x2="28" y2="6" stroke="#FA9632" stroke-width="3" stroke-dasharray="5 4" stroke-linecap="round"/></svg>through arm tips</span><span class="sfs-key"><svg width="30" height="12" viewBox="0 0 30 12" aria-hidden="true" style="width:30px;display:inline-block"><line x1="2" y1="6" x2="28" y2="6" stroke="#7D9632" stroke-width="3" stroke-dasharray="5 4" stroke-linecap="round"/></svg>between arms</span></span></div>
+</div>
+<script>
+(function(){
+const box=document.getElementById('sfs-ref');if(!box||box.dataset.ready)return;box.dataset.ready='1';
+const row=box.querySelector('.sfs-row'),btn=box.querySelector('button'),out=box.querySelector('output');
+
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches,D=Math.PI/180,c60=Math.cos(60*D),s60=Math.sin(60*D);
+const br=(x,L,w=.045)=>`<line x1="${x}" y1="0" x2="${(x+L*c60).toFixed(3)}" y2="${(L*s60).toFixed(3)}" stroke-width="${w}"/>`;
+const ax=(a,b,w)=>`<line x1="${a}" y1="0" x2="${b}" y2="0" stroke-width="${w}"/>`;
+const hexSlice=r=>`<polygon points="0,0 ${r},0 ${(.75*r).toFixed(3)},${(.433*r).toFixed(3)}"/>`;
+/* the red dot sits 18° off an arm: clear of the white and of every mirror line (all at multiples of 30°) */
+const FLAKES=[
+ {name:'Stellar dendrite',half:hexSlice(.17)+ax(0,1,.05)+br(.28,.2)+br(.45,.3)+br(.63,.24)+br(.8,.13,.04)+`<line x1="${.45+.15*c60}" y1="${.15*s60}" x2="${.45+.15*c60+.1}" y2="${.15*s60}" stroke-width=".035"/>`,dot:[.904,.294]},
+ {name:'Sectored plate',half:hexSlice(.64)+`<g stroke="#01352F">${ax(.1,.6,.03)}<line x1=".32" y1="0" x2="${.75*.32}" y2="${.433*.32}" stroke-width=".025"/><line x1=".5" y1="0" x2=".44" y2=".1" stroke-width=".02"/></g>`+ax(.6,.97,.05)+br(.8,.12,.04),dot:[.808,.263]},
+ {name:'Stellar plate',half:hexSlice(.25)+ax(0,.97,.07)+`<polygon points=".34,0 .5,.14 .78,.13 .97,0"/>`+`<g stroke="#01352F"><line x1=".5" y1=".04" x2=".78" y2=".04" stroke-width=".018"/></g>`,dot:[.808,.263]}];
+const flakeSVG=(f,i,tag)=>{const uses=[...Array(6)].map((_,k)=>`<use href="#${tag}${i}" transform="rotate(${60*k})"/><use href="#${tag}${i}" transform="rotate(${60*k}) scale(1,-1)"/>`).join('');
+ return`<figure><svg viewBox="-1.18 -1.18 2.36 2.36" role="img" aria-label="${f.name}">
+  <defs><g id="${tag}${i}" fill="#fff" stroke="#fff" stroke-width=".02" stroke-linecap="round" stroke-linejoin="round">${f.half}</g></defs>
+  <g class="deco"></g><g opacity=".2">${uses}</g>
+  <g class="mv">${uses}<circle cx="${f.dot[0]}" cy="${f.dot[1]}" r=".045" fill="#C83219"/></g>
+  <g class="top"></g></svg><figcaption>${f.name}</figcaption></figure>`};
+const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
+const run=(btn,draw,still)=>{let clock=0,last=null,playing=!RM;
+ const tick=now=>{if(last!==null&&playing)clock+=now-last;last=now;draw(clock);requestAnimationFrame(tick)};
+ if(RM){btn.textContent='Play';if(still!==undefined)clock=still}requestAnimationFrame(tick);
+ btn.addEventListener('click',()=>{playing=!playing;btn.textContent=playing?'Pause':'Play'})};
+
+row.innerHTML=FLAKES.map((f,i)=>flakeSVG(f,i,'sfsr')).join('');
+
+const svgs=[...row.querySelectorAll('svg')],ANG=[0,30,60,90,120,150],col=a=>a%60===0?'#FA9632':'#7D9632';
+svgs.forEach(s=>s.querySelector('.top').innerHTML=ANG.map(a=>{const c=Math.cos(-a*D),n=Math.sin(-a*D);
+ return`<line data-a="${a}" x1="${-1.14*c}" y1="${-1.14*n}" x2="${1.14*c}" y2="${1.14*n}" stroke="${col(a)}" stroke-width=".03" stroke-dasharray=".08 .06" stroke-linecap="round" opacity="0"/>`}).join(''));
+const INTRO=1800,IN=450,FLIP=1100,HOLD=800,STEP=IN+FLIP+HOLD,CYCLE=INTRO+6*STEP;
+const mul=(P,Q)=>[P[0]*Q[0]+P[2]*Q[1],P[1]*Q[0]+P[3]*Q[1],P[0]*Q[2]+P[2]*Q[3],P[1]*Q[2]+P[3]*Q[3]];
+/* squash perpendicular to the mirror line: c=1 untouched, c=-1 the reflection; in between it reads as a flip */
+const flap=(a,c)=>{const u=Math.cos(-a*D),v=Math.sin(-a*D),k=(1-c)*u*v;return[u*u+c*v*v,k,k,v*v+c*u*u]};
+/* the six reflections compose to a half-turn, so the loop runs twice to bring the dot home */
+const base=[[1,0,0,1]];{let M=[1,0,0,1];for(const a of ANG)M=mul(flap(a,-1),M);base.push(M)}
+function draw(t){const cyc=Math.floor(t/CYCLE)%2;t%=CYCLE;let M=base[cyc].slice(),vis,label;
+ if(t<INTRO){vis='all';label='6 mirror lines'}
+ else{const r=t-INTRO,k=Math.min(5,Math.floor(r/STEP)),u=r-k*STEP;
+  for(let j=0;j<k;j++)M=mul(flap(ANG[j],-1),M);
+  const p=u<IN?0:ease(Math.min(1,(u-IN)/FLIP));M=mul(flap(ANG[k],Math.cos(Math.PI*p)),M);
+  vis=ANG[k];label=`Mirror ${k+1} of 6 · ${ANG[k]%60===0?'through arm tips':'between arms'}`}
+ const m=`matrix(${M.map(x=>x.toFixed(5)).join(' ')} 0 0)`;
+ svgs.forEach(s=>{s.querySelector('.mv').setAttribute('transform',m);
+  s.querySelectorAll('.top line').forEach(l=>l.setAttribute('opacity',vis==='all'||+l.dataset.a===vis?'1':'0'))});
+ out.textContent=label}
+run(btn,draw,0);
+
+})();
+</script>
