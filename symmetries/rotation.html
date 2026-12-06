@@ -9,7 +9,8 @@
 .sfs svg{width:100%;height:auto;display:block}
 .sfs figcaption{font:600 14px Mulish,Arial,sans-serif;color:#F0ECD7;margin-top:4px}
 .sfs .sfs-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(240,236,215,.18)}
-.sfs button{all:unset;box-sizing:border-box;min-height:44px;padding:0 22px;border-radius:999px;border:1.5px solid rgba(240,236,215,.55);color:#F0ECD7;font:700 16px Mulish,Arial,sans-serif;cursor:pointer;display:inline-flex;align-items:center}
+.sfs button{all:unset;box-sizing:border-box;width:44px;height:44px;flex:none;border-radius:50%;border:1.5px solid rgba(240,236,215,.55);color:#F0ECD7;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.sfs button svg{width:16px;height:16px;display:block}
 .sfs button:hover{background:rgba(240,236,215,.1)}
 .sfs button:focus-visible{outline:3px solid #FA9632;outline-offset:2px}
 .sfs output{font:700 17px Mulish,Arial,sans-serif;color:#F0ECD7;font-variant-numeric:tabular-nums}
@@ -19,7 +20,7 @@
 </style>
 <div class="sfs" id="sfs-rot" role="group" aria-label="Snowflake rotational symmetry">
  <div class="sfs-row"></div>
- <div class="sfs-ctl"><button type="button">Pause</button><output aria-live="polite"></output></div>
+ <div class="sfs-ctl"><button type="button" aria-label="Pause"></button><output aria-live="polite"></output></div>
 </div>
 <script>
 (function(){
@@ -44,10 +45,15 @@ const flakeSVG=(f,i,tag)=>{const uses=[...Array(6)].map((_,k)=>`<use href="#${ta
 const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
 const run=(btn,draw,still)=>{let clock=0,last=null,playing=!RM;
  const tick=now=>{if(last!==null&&playing)clock+=now-last;last=now;draw(clock);requestAnimationFrame(tick)};
- if(RM){btn.textContent='Play';if(still!==undefined)clock=still}requestAnimationFrame(tick);
- btn.addEventListener('click',()=>{playing=!playing;btn.textContent=playing?'Pause':'Play'})};
+ /* standard pause (two bars) and play (triangle) symbols; the label says which */
+ const icon=()=>{btn.innerHTML=playing?'<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.6" height="12" rx="1" fill="currentColor"/><rect x="9.4" y="2" width="3.6" height="12" rx="1" fill="currentColor"/></svg>'
+  :'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.2v11.6a.8.8 0 0 0 1.2.7l9-5.8a.8.8 0 0 0 0-1.4l-9-5.8a.8.8 0 0 0-1.2.7z" fill="currentColor"/></svg>';
+  btn.setAttribute('aria-label',playing?'Pause':'Play');btn.title=playing?'Pause':'Play'};
+ if(RM&&still!==undefined)clock=still;icon();requestAnimationFrame(tick);
+ btn.addEventListener('click',()=>{playing=!playing;icon()})};
 
-row.innerHTML=FLAKES.map((f,i)=>flakeSVG(f,i,'sfsr')).join('');
+const TAG='sfsrot-';
+row.innerHTML=FLAKES.map((f,i)=>flakeSVG(f,i,TAG)).join('');
 
 const svgs=[...row.querySelectorAll('svg')];
 const ticks=[...Array(6)].map((_,k)=>{const a=-60*k*D;return`<line x1="${1.06*Math.cos(a)}" y1="${1.06*Math.sin(a)}" x2="${1.14*Math.cos(a)}" y2="${1.14*Math.sin(a)}" stroke="#F0ECD7" stroke-opacity=".55" stroke-width=".02"/>`}).join('');
